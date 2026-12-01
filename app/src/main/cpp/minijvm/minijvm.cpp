@@ -135,7 +135,8 @@ struct Method {
 struct CpEntry { uint8_t tag = 0; uint16_t a = 0, b = 0; int32_t i = 0; int64_t j = 0; float f = 0; double d = 0; std::string s; };
 struct Method;
 struct Ref { std::string cls, name, desc, key; std::vector<char> args; char ret = 'V'; Class* c = nullptr; Value* sp = nullptr; int fslot = -1;
-    Method* m = nullptr; Class* vcls = nullptr; Method* vm = nullptr; bool cvSet = false; Value cv{}; };   // caches de resolução (desempenho)
+    Method* m = nullptr; Class* vcls = nullptr; Method* vm = nullptr; bool cvSet = false; Value cv{};
+    uint16_t fn = 0; bool mt = false; uint32_t nc = 0; };   // fn: 0 = não classificado, 1 = sem atalho, >1 = código do atalho nativo; mt = busca do Method já feita (JDK: sem Method); nc = chamadas nativas   // caches de resolução (desempenho)
 struct Class {
     std::string name, superName; Class* super = nullptr; std::vector<Class*> ifaces;
     std::vector<CpEntry> cp;
@@ -308,7 +309,7 @@ struct Vm {
     // Método/campo do JDK que ainda não existe: anota, devolve 0/null e segue (até um limite).
     Value missing(const std::string& what, char retKind) {
         int seen = missingSeen[what]++;
-        if (seen == 0) fprintf(stderr, "[faltando] %s\n", what.c_str());
+        if (seen == 0) fprintf(stderr, "[faltando] %s  [thread %s]\n%s", what.c_str(), curThreadName().c_str(), currentTrace().c_str());
         if (seen >= 1000) die("método não implementado chamado em laço (1000x): " + what);
         if (++missingCalls > 4000) die("muitas chamadas a métodos não implementados (" + std::to_string(missingCalls) + ")");
         return defFor(retKind);
@@ -327,6 +328,12 @@ struct Vm {
         auto top = [&](std::vector<std::pair<uint64_t, Method*>>& v) { std::sort(v.begin(), v.end(), [](auto& a, auto& b) { return a.first > b.first; }); std::string r; for (size_t k = 0; k < v.size() && k < 8; k++) r += "      " + std::to_string(v[k].first) + "  " + v[k].second->cls->name + "." + v[k].second->name + v[k].second->desc + "\n"; return r; };
         fprintf(stderr, "[batimento] %.0fs rodando; %.1f M ops/s, %.0f mil chamadas/s, %.0f mil chamadas GL/s; pilha atual:\n%s", sec, (ticks - lastTicks) / dt / 1e6, calls / dt / 1e3, (glCalls - lastGl) / dt / 1e3, currentTrace().c_str());
         fprintf(stderr, "    [perfil] métodos com mais instruções (desde o último batimento):\n%s    [perfil] métodos mais chamados:\n%s", top(byOps).c_str(), top(byCalls).c_str()); fflush(stderr);
+        { std::vector<std::pair<uint32_t, const Ref*>> nv; uint64_t tot = 0;
+          for (auto& kv : classes) for (auto& rf : kv.second->refs) if (rf.second.nc) { nv.push_back({rf.second.nc, &rf.second}); tot += rf.second.nc; rf.second.nc = 0; }
+          std::sort(nv.begin(), nv.end(), [](auto& x, auto& y) { return x.first > y.first; });
+          fprintf(stderr, "    [perfil] chamadas a nativos do JDK: %.0f mil/s; mais frequentes:\n", tot / dt / 1e3);
+          for (size_t k = 0; k < nv.size() && k < 8; k++) fprintf(stderr, "      %u  %s.%s%s%s\n", nv[k].first, nv[k].second->cls.c_str(), nv[k].second->name.c_str(), nv[k].second->desc.c_str(), nv[k].second->fn > 1 ? " [atalho]" : ""); }
+        dumpThreads();
         lastTicks = ticks; lastGl = glCalls;
         for (auto& kv : classes) for (auto& mk : kv.second->methods) { mk.second->ops = 0; mk.second->calls = 0; }
     }
@@ -436,6 +443,7 @@ struct Vm {
             c->methods[m->name + m->desc] = std::move(m);
         }
         if (c->name == "net/minecraft/server/MinecraftServer") patchSpawnPreload(c);
+        if (c->name == "mt") patchSpawnSearch(c);
         { uint16_t na = r.u2(); for (uint16_t q = 0; q < na; q++) { uint16_t an = r.u2(); uint32_t l = r.u4(); if (l == 2 && c->cp[an].s == "Signature") c->sig = c->cp[r.u2()].s; else if (c->cp[an].s == "RuntimeVisibleAnnotations") { size_t end = r.p + l; annParse(c, r, end); r.p = end; } else r.p += l; } }
     }
     void skipAttrs(Reader& r) { uint16_t n = r.u2(); for (uint16_t i = 0; i < n; i++) { r.u2(); uint32_t l = r.u4(); r.p += l; } }
@@ -1581,6 +1589,7 @@ struct Vm {
             }
             if (o->cls && o->cls->name == "java/lang/ClassLoader") {
                 if (n == "getResourceAsStream") { ret = VA(resStream(S(a[1]), "")); return true; }
+                if (n == "findLibrary") { ret = VA(nullptr); return true; }
                 if (n == "getResources") { ret = VA(newIter(newList(), {}, 0)); return true; }   // Enumeration vazia
                 if (n == "getResource" || n == "getResourceAsStream" || n == "getParent") { ret = VA(nullptr); return true; }
                 if (n == "loadClass") {
@@ -1898,6 +1907,7 @@ struct Vm {
             if (n == "lineSeparator") return STR("\n");
             if (n == "identityHashCode") { ret = VI((int32_t)(((uintptr_t)a[0].a) >> 4)); return true; }
             if (n == "getSecurityManager") { ret = VA(nullptr); return true; }
+            if (n == "getProperties") { initProps(); Obj* pr = newObj(load("java/util/Properties")); pr->nk = N_MAP; pr->md = std::make_shared<MapData>(); for (auto& kv : props) mput(*pr->md, VA(newStr(kv.first)), VA(newStr(kv.second)), nullptr); ret = VA(pr); return true; }
             if (n == "getenv") { ret = VA(nullptr); return true; }
             if (n == "setOut" || n == "setErr") { (n == "setErr" ? sysErr : sysOut) = a[0].a; return true; }
             if (n == "setIn") return true;
@@ -2110,6 +2120,25 @@ struct Vm {
             if (n == "toString") { if (!a[0].a) return STR("null"); std::string r = "["; char t = a[0].a->s.empty() ? 'L' : a[0].a->s[0]; for (size_t i = 0; i < a[0].a->arr.size(); i++) { if (i) r += ", "; r += conv(a[0].a->arr[i], t == 'L' ? 'L' : t); } return STR(r + "]"); }
             if (n == "equals") { Obj *p = a[0].a, *q = a[1].a; if (p == q) return B(true); if (!p || !q || p->arr.size() != q->arr.size()) return B(false); for (size_t i = 0; i < p->arr.size(); i++) { char t = p->s.empty() ? 'L' : p->s[0]; bool e = t == 'L' ? eqv(p->arr[i], q->arr[i]) : t == 'J' ? p->arr[i].j == q->arr[i].j : t == 'F' ? p->arr[i].f == q->arr[i].f : t == 'D' ? p->arr[i].d == q->arr[i].d : p->arr[i].i == q->arr[i].i; if (!e) return B(false); } return B(true); }
         }
+        if (cls == "java/awt/GraphicsEnvironment" && n == "isHeadless") return B(true);
+        if (cls == "java/util/Arrays" && n == "binarySearch") {
+            Obj* arr = a[0].a; if (!arr) jthrow("java/lang/NullPointerException", "");
+            char t = arr->s.empty() ? 'L' : arr->s[0]; bool rng = a.size() >= 4 && a[1].t == TI && a[2].t == TI;
+            int lo = rng ? a[1].i : 0, hi = (rng ? a[2].i : (int)arr->arr.size()) - 1; Value key = a[rng ? 3 : 1]; Obj* cmp = (a.size() == (rng ? 5u : 3u)) ? a.back().a : nullptr;
+            while (lo <= hi) {
+                int mid = (int)(((unsigned)lo + (unsigned)hi) >> 1); const Value& v = arr->arr[mid]; int c;
+                if (t == 'J') c = v.j < key.j ? -1 : v.j > key.j ? 1 : 0; else if (t == 'F') c = v.f < key.f ? -1 : v.f > key.f ? 1 : 0; else if (t == 'D') c = v.d < key.d ? -1 : v.d > key.d ? 1 : 0;
+                else if (t == 'L' || t == '[') c = cmpWith(cmp, v, key); else c = v.i < key.i ? -1 : v.i > key.i ? 1 : 0;
+                if (c < 0) lo = mid + 1; else if (c > 0) hi = mid - 1; else { ret = VI(mid); return true; }
+            }
+            ret = VI(-(lo + 1)); return true;
+        }
+        if (cls == "java/util/Collections" && n == "shuffle") {
+            Obj* l = a[0].a; if (!l || l->nk != N_LIST) jthrow("java/lang/NullPointerException", "");
+            Obj* rn = a.size() > 1 ? a[1].a : nullptr;
+            for (int i = (int)l->arr.size(); i > 1; i--) { int j = (rn && rn->nk == N_RANDOM) ? rnextInt(rn, i) : (int)(rand() % i); std::swap(l->arr[i - 1], l->arr[j]); }
+            return true;
+        }
         if (cls == "java/util/Collections") {
             if (n == "emptyList" || n == "emptySet" || n == "emptyMap") { ret = VA(n == "emptyList" ? newList() : n == "emptySet" ? newSet() : newMap()); return true; }
             if (n == "newSetFromMap") { ret = VA(newSet()); return true; }
@@ -2138,15 +2167,79 @@ struct Vm {
         if (nat(r.cls, r.name, r.desc, a, ret)) return true;
         return nat("java/lang/Object", r.name, r.desc, a, ret);
     }
+    // ---- atalhos para métodos nativos do JDK muito chamados (Math, Float/Double bits, Random, List.get/size)
+    enum FastN : uint16_t { FN_NONE = 1, FN_ABS_I, FN_ABS_J, FN_ABS_F, FN_ABS_D, FN_MAX_I, FN_MIN_I, FN_MAX_J, FN_MIN_J, FN_MAX_F, FN_MIN_F, FN_MAX_D, FN_MIN_D,
+        FN_SQRT, FN_SIN, FN_COS, FN_FLOOR, FN_CEIL, FN_POW, FN_ATAN2, FN_F2I, FN_I2F, FN_D2L, FN_L2D, FN_RND_NI, FN_RND_NIB, FN_RND_NF, FN_RND_ND, FN_LIST_GET, FN_LIST_SIZE };
+    uint16_t classifyFast(uint8_t op, const Ref& r) {
+        const std::string &c = r.cls, &n = r.name, &d = r.desc;
+        if (op == 184) {
+            if (c == "java/lang/Math" || c == "java/lang/StrictMath") {
+                if (n == "abs") return d == "(I)I" ? FN_ABS_I : d == "(J)J" ? FN_ABS_J : d == "(F)F" ? FN_ABS_F : d == "(D)D" ? FN_ABS_D : FN_NONE;
+                if (n == "max" || n == "min") { bool mx = n == "max"; return d == "(II)I" ? (mx ? FN_MAX_I : FN_MIN_I) : d == "(JJ)J" ? (mx ? FN_MAX_J : FN_MIN_J) : d == "(FF)F" ? (mx ? FN_MAX_F : FN_MIN_F) : d == "(DD)D" ? (mx ? FN_MAX_D : FN_MIN_D) : FN_NONE; }
+                if (d == "(D)D") { if (n == "sqrt") return FN_SQRT; if (n == "sin") return FN_SIN; if (n == "cos") return FN_COS; if (n == "floor") return FN_FLOOR; if (n == "ceil") return FN_CEIL; }
+                if (d == "(DD)D") { if (n == "pow") return FN_POW; if (n == "atan2") return FN_ATAN2; }
+                return FN_NONE;
+            }
+            if (c == "java/lang/Float") { if (d == "(F)I" && (n == "floatToRawIntBits" || n == "floatToIntBits")) return FN_F2I; if (n == "intBitsToFloat" && d == "(I)F") return FN_I2F; }
+            if (c == "java/lang/Double") { if (d == "(D)J" && (n == "doubleToRawLongBits" || n == "doubleToLongBits")) return FN_D2L; if (n == "longBitsToDouble" && d == "(J)D") return FN_L2D; }
+            return FN_NONE;
+        }
+        if (op == 182 || op == 185) {
+            if (c == "java/util/Random") {
+                if (n == "nextInt") return d == "()I" ? FN_RND_NI : d == "(I)I" ? FN_RND_NIB : FN_NONE;
+                if (n == "nextFloat" && d == "()F") return FN_RND_NF;
+                if (n == "nextDouble" && d == "()D") return FN_RND_ND;
+            }
+            if (n == "get" && d == "(I)Ljava/lang/Object;" && (c == "java/util/List" || c == "java/util/ArrayList")) return FN_LIST_GET;
+            if (n == "size" && d == "()I" && (c == "java/util/List" || c == "java/util/ArrayList" || c == "java/util/Collection")) return FN_LIST_SIZE;
+        }
+        return FN_NONE;
+    }
+    bool fastNat(Ref& r, FStack& st, size_t n) {
+        Value* p = st.p;
+        auto done1 = [&](const Value& v) { p[-(ptrdiff_t)n] = v; st.p = p - (ptrdiff_t)n + 1; return true; };   // resultado no lugar do 1º argumento
+        switch (r.fn) {
+            case FN_ABS_I: { int32_t x = p[-1].i; p[-1] = VI(x < 0 ? (int32_t)(0u - (uint32_t)x) : x); return true; }
+            case FN_ABS_J: { int64_t x = p[-1].j; p[-1] = VJ(x < 0 ? -x : x); return true; }
+            case FN_ABS_F: p[-1] = VF(std::fabs(p[-1].f)); return true;
+            case FN_ABS_D: p[-1] = VD(std::fabs(p[-1].d)); return true;
+            case FN_MAX_I: return done1(VI(std::max(p[-2].i, p[-1].i)));
+            case FN_MIN_I: return done1(VI(std::min(p[-2].i, p[-1].i)));
+            case FN_MAX_J: return done1(VJ(std::max(p[-2].j, p[-1].j)));
+            case FN_MIN_J: return done1(VJ(std::min(p[-2].j, p[-1].j)));
+            case FN_MAX_F: return done1(VF(std::max(p[-2].f, p[-1].f)));
+            case FN_MIN_F: return done1(VF(std::min(p[-2].f, p[-1].f)));
+            case FN_MAX_D: return done1(VD(std::max(p[-2].d, p[-1].d)));
+            case FN_MIN_D: return done1(VD(std::min(p[-2].d, p[-1].d)));
+            case FN_SQRT: p[-1] = VD(std::sqrt(p[-1].d)); return true;
+            case FN_SIN: p[-1] = VD(std::sin(p[-1].d)); return true;
+            case FN_COS: p[-1] = VD(std::cos(p[-1].d)); return true;
+            case FN_FLOOR: p[-1] = VD(std::floor(p[-1].d)); return true;
+            case FN_CEIL: p[-1] = VD(std::ceil(p[-1].d)); return true;
+            case FN_POW: return done1(VD(std::pow(p[-2].d, p[-1].d)));
+            case FN_ATAN2: return done1(VD(std::atan2(p[-2].d, p[-1].d)));
+            case FN_F2I: { int32_t b; memcpy(&b, &p[-1].f, 4); p[-1] = VI(b); return true; }
+            case FN_I2F: { float f; memcpy(&f, &p[-1].i, 4); p[-1] = VF(f); return true; }
+            case FN_D2L: { int64_t b; memcpy(&b, &p[-1].d, 8); p[-1] = VJ(b); return true; }
+            case FN_L2D: { double dv; memcpy(&dv, &p[-1].j, 8); p[-1] = VD(dv); return true; }
+            case FN_RND_NI: { Obj* o = p[-1].a; if (!o || o->nk != N_RANDOM) return false; p[-1] = VI(rnext(o, 32)); return true; }
+            case FN_RND_NIB: { Obj* o = p[-2].a; if (!o || o->nk != N_RANDOM) return false; return done1(VI(rnextInt(o, p[-1].i))); }
+            case FN_RND_NF: { Obj* o = p[-1].a; if (!o || o->nk != N_RANDOM) return false; p[-1] = VF(rnext(o, 24) / (float)(1 << 24)); return true; }
+            case FN_RND_ND: { Obj* o = p[-1].a; if (!o || o->nk != N_RANDOM) return false; p[-1] = VD(rdouble(o)); return true; }
+            case FN_LIST_GET: { Obj* o = p[-2].a; if (!o || o->nk != N_LIST || o->mode != 0) return false; uint32_t i = (uint32_t)p[-1].i; if (i >= o->arr.size()) return false; return done1(o->arr[i]); }
+            case FN_LIST_SIZE: { Obj* o = p[-1].a; if (!o || o->nk != N_LIST || o->mode != 0) return false; p[-1] = VI((int32_t)o->arr.size()); return true; }
+        }
+        return false;
+    }
     void doInvoke(Class* cur, uint8_t op, uint16_t idx, FStack& st) {
         Ref& r = ref(cur, idx, true);
         size_t n = r.args.size() + (op == 184 ? 0 : 1);
         Method* m = nullptr;
         if (op == 184) {
-            if (!r.m) { if (!r.c) r.c = load(r.cls); ensureInit(r.c); r.m = findMethod(r.c, r.key); }
+            if (!r.m && !r.mt) { if (!r.c) r.c = load(r.cls); ensureInit(r.c); r.m = findMethod(r.c, r.key); r.mt = true; }
             m = r.m;
         } else if (op == 183) {
-            if (!r.m) { if (!r.c) r.c = load(r.cls); r.m = findMethod(r.c, r.key); }
+            if (!r.m && !r.mt) { if (!r.c) r.c = load(r.cls); r.m = findMethod(r.c, r.key); r.mt = true; }
             m = r.m;
         } else {
             Obj* o = st.p[-(ptrdiff_t)n].a; if (!o) jthrow("java/lang/NullPointerException", r.cls + "." + r.name);
@@ -2156,6 +2249,11 @@ struct Vm {
             }
         }
         if (m && fastOK(m)) { Value rv = callFast(m, st, n); if (r.ret != 'V') st.push_back(rv); return; }
+        if (!m) {   // chamada a método do JDK implementado em C++: tenta o atalho direto na pilha (sem vetor, sem comparar strings)
+            if (r.fn == 0) r.fn = classifyFast(op, r);
+            r.nc++;
+            if (r.fn > 1 && fastNat(r, st, n)) return;
+        }
         VBuf ab(this, n); std::vector<Value>& a = *ab.v;
         for (size_t k = n; k-- > 0;) { a[k] = st.back(); st.pop_back(); }
         Value ret;
@@ -2772,6 +2870,15 @@ int minijvm_run_jar(const char* jarPath, const char* mainOverride, const char* l
             margs = {"--username", "Player", "--version", "NA", "--accessToken", "0", "--userProperties", "{}", "--gameDir", wd + "/mc",
                      "--assetsDir", wd + "/mc/assets", "--assetIndex", "1.7.10", "--uuid", "00000000000000000000000000000000", "--userType", "legacy",
                      "--width", "854", "--height", "480"};
+        }
+        // Opções leves na primeira execução (só se não existir options.txt): distância de render curta etc.
+        // deixa o mundo carregar bem mais rápido no interpretador. O jogador pode mudar depois no menu.
+        for (size_t i = 0; i + 1 < margs.size(); i++) if (margs[i] == "--gameDir") {
+            std::string gd = margs[i + 1], of = gd + "/options.txt"; mkdir(gd.c_str(), 0755);
+            if (access(of.c_str(), F_OK) != 0) if (FILE* f = fopen(of.c_str(), "w")) {
+                fputs("renderDistance:2\nfancyGraphics:false\nparticles:2\nao:0\nsoundCategory_master:0.0\nviewBobbing:false\nentityShadows:false\nclouds:false\nfboEnable:false\nenableVsync:false\n", f);
+                fclose(f); fprintf(stderr, "[mc] options.txt padrão leve criado em %s\n", of.c_str());
+            }
         }
         if (!margs.empty()) { fprintf(stderr, "[minijvm] argumentos do main:"); for (auto& w : margs) fprintf(stderr, " %s", w.c_str()); fprintf(stderr, "\n"); }
         Obj* argArr = vm.newArr('L', 0); for (auto& w : margs) argArr->arr.push_back(VA(vm.newStr(w)));

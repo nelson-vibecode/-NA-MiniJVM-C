@@ -42,8 +42,13 @@ bool jtReady(JT* t, int64_t now) {
 }
 static const char* jtStName(int s) { static const char* N[] = {"NEW", "READY", "SLEEP", "MONWAIT", "WAIT", "PARK", "JOIN", "QUEUE", "FUT", "DEAD"}; return N[s]; }
 void dumpThreads() {
-    for (JT* t : jts) fprintf(stderr, "    [thread] %s: %s%s\n", t->name.c_str(), jtStName(t->st), t->daemon ? " (daemon)" : "");
+    for (JT* t : jts) {
+        fprintf(stderr, "    [thread] %s: %s%s\n", t->name.c_str(), jtStName(t->st), t->daemon ? " (daemon)" : "");
+        const std::vector<Method*>& c = (t == cur) ? cs : t->cs;
+        for (size_t i = c.size(), k = 0; i-- > 0 && k < 5; k++) fprintf(stderr, "        em %s.%s%s\n", c[i]->cls->name.c_str(), c[i]->name.c_str(), c[i]->desc.c_str());
+    }
 }
+std::string curThreadName() { JT* t = curJT(); return t ? t->name : std::string("?"); }
 // pega a próxima thread pronta (round-robin a partir de 'from', 'from' por último). nullptr = ninguém.
 JT* pickNext(JT* from, int64_t now) {
     size_t n = jts.size(), si = 0; for (size_t i = 0; i < n; i++) if (jts[i] == from) si = i;

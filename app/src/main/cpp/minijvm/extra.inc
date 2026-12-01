@@ -111,3 +111,15 @@ bool fmtToStr(Obj* o, std::string& out) {
     if (!o || o->nk != N_DUMMY || !o->cls || o->cls->name != "java/util/Formatter") return false;
     out = o->src && o->src->isSB ? o->src->s : o->s; return true;
 }
+
+// ---- Servidor integrado: busca do ponto de spawn (WorldServer.createSpawnPosition = mt.b(Lahj;)V no 1.7.10).
+// O laço "while (!canCoordinateBeSpawn(x,z)) { anda ±64; if (++n == 1000) break; }" gera um chunk novo a cada tentativa
+// (no interpretador ~1 s cada). Limita a 8 tentativas (sipush 1000 -> 8): o jogo já começa num bioma de spawn.
+void patchSpawnSearch(Class* c) {
+    auto it = c->methods.find("b(Lahj;)V"); if (it == c->methods.end()) return;
+    auto& code = it->second->code; int n = 0; size_t at = 0;
+    for (size_t i = 0; i + 2 < code.size(); i++) if (code[i] == 0x11 && code[i + 1] == 0x03 && code[i + 2] == 0xE8) { n++; at = i; }
+    if (n != 1) { fprintf(stderr, "[servidor] busca de spawn: constante 1000 não encontrada (%d), mantida\n", n); return; }
+    code[at + 1] = 0x00; code[at + 2] = 0x08;
+    fprintf(stderr, "[servidor] busca do ponto de spawn limitada a 8 tentativas (era 1000)\n");
+}

@@ -23,11 +23,8 @@
 #include "minijvm/minijvm.hpp"
 
 #define TAG "najvm"
-// Formata UMA vez e manda o mesmo texto para o logcat e para o stderr. Antes __VA_ARGS__ era avaliado duas
-// vezes: em HLOG("...", eglGetError()) a 2a chamada sempre devolvia 0x3000 (EGL_SUCCESS), escondendo o erro real.
-#define HLOG(...) do { char hl_[768]; snprintf(hl_, sizeof(hl_), __VA_ARGS__); \
-                       __android_log_print(ANDROID_LOG_INFO, TAG, "%s", hl_); \
-                       fprintf(stderr, "[tela] %s\n", hl_); } while (0)
+#define HLOG(...) do { __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__); \
+                       fprintf(stderr, "[tela] " __VA_ARGS__); fputc('\n', stderr); } while (0)
 
 namespace {
 

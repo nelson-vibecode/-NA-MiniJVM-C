@@ -251,3 +251,16 @@ depois de `[faltando] StringBuilder.substring(I)`. Conferido no `1_7_10.jar` rea
 - Sobre o log: as `[exc] NumberFormatException: For input string: "true"` em `agz.a(String)` são do `GameRules` do jogo (`Integer.parseInt("true")` capturado) — normais.
 - Ainda não: som (OpenAL: `AL.resetNativeStubs`; o SoundSystem espera 30 s e cai em "No Sound"), desempenho da geração de chunks (hot spots: `apx.b()V`, `apx.a(III)`, `qd.*`).
 - NÃO testado no aparelho. Apague `saves/New World` (e crie de novo) se a pasta estiver com restos da tentativa anterior.
+
+## mini-JVM — mundo carregando rápido (01/12/2026)
+- (`KeyPairGenerator` já existia no seu zip; mantido.)
+- `MinecraftServer`: ao carregar a classe, as constantes `sipush ±192/±196` do laço de pré-carga do spawn viram ±32 (5x5 = 25 chunks em vez de 625). Log: `[mc] raio de pré-carga do spawn reduzido`.
+- `options.txt` leve criado só se não existir (renderDistance:2, gráficos simples, sem partículas/nuvens/sombras).
+- `ClassLoader.findLibrary` → null (OpenAL deixa de dar NPE).
+- Chamadas nativas do JDK: atalho direto na pilha (Math.*, Float/Double bits, Random.nextInt/Float/Double, List.get/size) + cache de "sem Method" por Ref (não refaz findMethod/ensureInit). Batimento mostra os nativos mais chamados.
+
+## mini-JVM — log do aparelho: busca de spawn, shuffle/getProperties/binarySearch (01/12/2026)
+- Log: 51–122 s gastos em `mt.b(Lahj;)V` (createSpawnPosition → `aqo.a(II)Z` → gera um chunk por tentativa). `extra.inc`: `patchSpawnSearch` limita o laço a 8 tentativas (sipush 1000 → 8).
+- Novos: `Collections.shuffle(List[,Random])` (mesma sequência do Java), `System.getProperties()` (cópia mutável), `Arrays.binarySearch` (todos os tipos, faixa e Comparator), `GraphicsEnvironment.isHeadless()` = true.
+- Diagnóstico: cada `[faltando]` agora mostra a thread e a pilha; o batimento lista todas as threads (estado + 5 quadros) — mostra quem trava quando o GL fica em 0.
+- Removida a minha redução de spawn (a sua, `patchSpawnPreload`, já cobre).
