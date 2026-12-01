@@ -307,6 +307,10 @@ struct Vm {
         Obj* e = newObj(load("java/lang/StackTraceElement")); e->nk = N_DUMMY; e->s = dotted(cn); e->s2 = mn; return e;
     }
     // Método/campo do JDK que ainda não existe: anota, devolve 0/null e segue (até um limite).
+    [[noreturn]] void soe() {   // StackOverflowError com amostra da pilha (para achar recursão infinita)
+        fprintf(stderr, "[pilha] StackOverflowError na thread %s: %zu quadros; topo:\n%s", curThreadName().c_str(), cs.size(), currentTrace().c_str());
+        die("StackOverflowError");
+    }
     Value missing(const std::string& what, char retKind) {
         int seen = missingSeen[what]++;
         if (seen == 0) fprintf(stderr, "[faltando] %s  [thread %s]\n%s", what.c_str(), curThreadName().c_str(), currentTrace().c_str());
@@ -472,12 +476,12 @@ struct Vm {
     // chamada rápida: copia os argumentos direto da pilha de operandos do chamador para os locais do chamado
     Value callFast(Method* m, FStack& st, size_t n) {
         if (__builtin_expect(preemptOn, 0)) maybePreempt();
-        if (++depth > 1800) { depth = 0; die("StackOverflowError"); }
+        if (++depth > 1800) { depth = 0; soe(); }
         struct G { int& d; std::vector<Method*>& c; ~G() { if (d > 0) --d; if (!c.empty()) c.pop_back(); } } g{depth, cs};
         cs.push_back(m); m->calls++;
         arenaInit();
         size_t nl = (size_t)m->maxLocals + 2;
-        if (arenaTop + nl > arenaEnd) { depth = 0; die("StackOverflowError"); }
+        if (arenaTop + nl > arenaEnd) { depth = 0; soe(); }
         Value* L = arenaTop; FSGuard lg{this, arenaTop}; arenaTop += nl;
         Value* src = st.p - n; size_t li = 0, ai = 0;
         if (!m->isStatic()) L[li++] = src[ai++];
@@ -2311,12 +2315,12 @@ struct Vm {
         if (m->lw < 0) m->lw = lwjglHooked(m) ? 1 : 0;
         if (m->lw == 1) { Value hr; if (lwjglHook(m, args, hr)) return hr; }
         struct NPG { int& n; NPG(int& x) : n(x) { n++; } ~NPG() { n--; } } npg(noPreempt);   // código Java chamado pelo C++ não é preemptado
-        if (++depth > 1800) { depth = 0; die("StackOverflowError"); }
+        if (++depth > 1800) { depth = 0; soe(); }
         struct G { int& d; std::vector<Method*>& c; ~G() { if (d > 0) --d; if (!c.empty()) c.pop_back(); } } g{depth, cs};
         cs.push_back(m);
         arenaInit();
         size_t nl = (size_t)m->maxLocals + 2;
-        if (arenaTop + nl > arenaEnd) { depth = 0; die("StackOverflowError"); }
+        if (arenaTop + nl > arenaEnd) { depth = 0; soe(); }
         Value* L = arenaTop; FSGuard lg{this, arenaTop}; arenaTop += nl;
         size_t li = 0, ai = 0;
         if (!m->isStatic()) L[li++] = args[ai++];
@@ -2359,7 +2363,7 @@ struct Vm {
         Class* cls = m->cls; const uint8_t* code = m->code.data(); size_t pc = 0;
         arenaInit();
         size_t need = (size_t)m->maxStack + 4;
-        if (arenaTop + need > arenaEnd) { depth = 0; die("StackOverflowError"); }
+        if (arenaTop + need > arenaEnd) { depth = 0; soe(); }
         size_t op_pc = 0;
         FSGuard fsg{this, arenaTop}; FStack st{arenaTop, arenaTop}; arenaTop += need;
         struct SyncG { Vm* vm; Obj* o; ~SyncG() { if (o) vm->monExit(o); } } syncg{this, nullptr};

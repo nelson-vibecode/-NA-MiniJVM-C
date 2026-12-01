@@ -315,6 +315,7 @@ int fieldUpdSlot(Obj* u, Obj* target) {
 // métodos estáticos / de classes do JDK ligadas a concorrência e rede. true = tratou.
 bool concStatic(const std::string& cls, const std::string& n, const std::string& d, std::vector<Value>& a, Value& ret) {
     auto B = [&](bool v) { ret = VI(v ? 1 : 0); return true; };
+    if (cls == "javax/naming/spi/NamingManager" && n == "setInitialContextFactoryBuilder") return true;
     if (cls.compare(0, 5, "java/") != 0) return false;
     if (cls == "java/util/concurrent/Executors") {
         if (n == "defaultThreadFactory") { ret = VA(newConc("java/util/concurrent/Executors$DefaultThreadFactory", "java/util/concurrent/ThreadFactory")); return true; }
@@ -326,7 +327,6 @@ bool concStatic(const std::string& cls, const std::string& n, const std::string&
             ret = VA(p); return true;
         }
     }
-    if (cls == "javax/naming/spi/NamingManager" && n == "setInitialContextFactoryBuilder") return true;
     if (cls == "java/lang/Thread") {
         if (n == "sleep") { int64_t ms = a[0].j; if (ms < 0) jthrow("java/lang/IllegalArgumentException", "timeout value is negative"); int64_t ns = ms > 1000000000000LL ? INT64_MAX / 8 : ms * 1000000LL + (a.size() > 1 ? a[1].i : 0); jsleep(ns); return true; }
         if (n == "currentThread") { ret = VA(curJT()->obj); return true; }

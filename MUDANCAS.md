@@ -270,3 +270,8 @@ depois de `[faltando] StringBuilder.substring(I)`. Conferido no `1_7_10.jar` rea
 - Bug: `Selector.wakeup()` só marcava um flag e NÃO acordava uma thread já parada em `select()`; cada salto entre threads do Netty podia custar até o timeout inteiro (ou ficar parado para sempre em `select()` sem timeout). Agora `wakeup` acorda de verdade (permit na thread parada).
 - `NamingManager.setInitialContextFactoryBuilder` (Patchy) vira no-op; batimento mostra RSS e nº de objetos Java (o jogo "cai" sem erro no log pode ser o Android matando o app por memória — não há GC).
 - NÃO testado no aparelho.
+
+## mini-JVM — StackOverflowError ao conectar (01/12/2026)
+- Log (v5): spawn/mundo ok em ~26 s; depois, na "Client thread", `Bootstrap.<clinit>` (ej.a(SocketAddress) = provideLocalClient) → `StackOverflowError` → crash report. `NamingManager.setInitialContextFactoryBuilder` ainda aparecia como [faltando]: o no-op estava depois do filtro `java/` em `concStatic`; movido para antes.
+- `soe()`: todo StackOverflowError (limite 1800 quadros ou arena cheia) imprime `[pilha] ... topo:` com os 14 quadros do topo, para achar a recursão.
+- Memória: RSS passou de 466 MB (6 s) para 1,3–1,4 GB (11–26 s) — arrays `int[]` ocupam 16 bytes por elemento (Value). Risco de o Android matar o app; reduzir é o próximo passo se acontecer.
