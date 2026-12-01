@@ -1,0 +1,6 @@
+Testes no PC (precisa de java/javac e g++):
+  CPP=NA/app/src/main/cpp
+  g++ -std=c++17 -O2 -I$CPP $CPP/tests/mini_main.cpp $CPP/minijvm/minijvm.cpp -lz -o mini
+  javac --release 8 TestCall.java ; jar cfe t.jar TestCall *.class
+  java -cp . TestCall > esperado.txt ; ./mini t.jar TestCall 2>/dev/null | diff - esperado.txt   # sem diferenças = OK
+Bench.java mede chamadas/campos/arrays (tempos em ms no stderr).

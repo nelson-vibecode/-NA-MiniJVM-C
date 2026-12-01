@@ -1,0 +1,8 @@
+ninja: Entering directory `/storage/emulated/0/AndroidIDEProjects/NA/app/.cxx/Debug/ph1w1l1j/arm64-v8a'
+[1/7] Building CXX object CMakeFiles/najvm.dir/android_host.cpp.o
+[2/7] Building CXX object CMakeFiles/najvm.dir/jvm_run.cpp.o
+[3/7] Building CXX object CMakeFiles/myapplication.dir/native-lib.cpp.o
+[4/7] Building CXX object CMakeFiles/myapplication.dir/game/World.cpp.o
+[5/7] Linking CXX shared library /storage/emulated/0/AndroidIDEProjects/NA/app/build/intermediates/cxx/Debug/ph1w1l1j/obj/arm64-v8a/libmyapplication.so
+[6/7] Building CXX object CMakeFiles/najvm.dir/minijvm/minijvm.cpp.o
+[7/7] Linking CXX shared library /storage/emulated/0/AndroidIDEProjects/NA/app/build/intermediates/cxx/Debug/ph1w1l1j/obj/arm64-v8a/libnajvm.so

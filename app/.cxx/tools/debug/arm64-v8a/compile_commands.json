@@ -1,0 +1,32 @@
+[
+{
+  "directory": "/storage/emulated/0/AndroidIDEProjects/NA/app/.cxx/Debug/ph1w1l1j/arm64-v8a",
+  "command": "/data/user/0/com.tom.rv2ide/files/home/android-sdk/ndk/29.0.14033849/toolchains/llvm/prebuilt/linux-arm64/bin/clang++ --target=aarch64-none-linux-android26 --sysroot=/data/user/0/com.tom.rv2ide/files/home/android-sdk/ndk/29.0.14033849/toolchains/llvm/prebuilt/linux-arm64/sysroot -Dmyapplication_EXPORTS -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security   -fno-limit-debug-info  -std=gnu++17 -fPIC -O2 -Wall -o CMakeFiles/myapplication.dir/native-lib.cpp.o -c /storage/emulated/0/AndroidIDEProjects/NA/app/src/main/cpp/native-lib.cpp",
+  "file": "/storage/emulated/0/AndroidIDEProjects/NA/app/src/main/cpp/native-lib.cpp",
+  "output": "/storage/emulated/0/AndroidIDEProjects/NA/app/.cxx/Debug/ph1w1l1j/arm64-v8a/CMakeFiles/myapplication.dir/native-lib.cpp.o"
+},
+{
+  "directory": "/storage/emulated/0/AndroidIDEProjects/NA/app/.cxx/Debug/ph1w1l1j/arm64-v8a",
+  "command": "/data/user/0/com.tom.rv2ide/files/home/android-sdk/ndk/29.0.14033849/toolchains/llvm/prebuilt/linux-arm64/bin/clang++ --target=aarch64-none-linux-android26 --sysroot=/data/user/0/com.tom.rv2ide/files/home/android-sdk/ndk/29.0.14033849/toolchains/llvm/prebuilt/linux-arm64/sysroot -Dmyapplication_EXPORTS -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security   -fno-limit-debug-info  -std=gnu++17 -fPIC -O2 -Wall -o CMakeFiles/myapplication.dir/game/World.cpp.o -c /storage/emulated/0/AndroidIDEProjects/NA/app/src/main/cpp/game/World.cpp",
+  "file": "/storage/emulated/0/AndroidIDEProjects/NA/app/src/main/cpp/game/World.cpp",
+  "output": "/storage/emulated/0/AndroidIDEProjects/NA/app/.cxx/Debug/ph1w1l1j/arm64-v8a/CMakeFiles/myapplication.dir/game/World.cpp.o"
+},
+{
+  "directory": "/storage/emulated/0/AndroidIDEProjects/NA/app/.cxx/Debug/ph1w1l1j/arm64-v8a",
+  "command": "/data/user/0/com.tom.rv2ide/files/home/android-sdk/ndk/29.0.14033849/toolchains/llvm/prebuilt/linux-arm64/bin/clang++ --target=aarch64-none-linux-android26 --sysroot=/data/user/0/com.tom.rv2ide/files/home/android-sdk/ndk/29.0.14033849/toolchains/llvm/prebuilt/linux-arm64/sysroot -Dnajvm_EXPORTS -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security   -fno-limit-debug-info  -std=gnu++17 -fPIC -O2 -Wall -o CMakeFiles/najvm.dir/jvm_run.cpp.o -c /storage/emulated/0/AndroidIDEProjects/NA/app/src/main/cpp/jvm_run.cpp",
+  "file": "/storage/emulated/0/AndroidIDEProjects/NA/app/src/main/cpp/jvm_run.cpp",
+  "output": "/storage/emulated/0/AndroidIDEProjects/NA/app/.cxx/Debug/ph1w1l1j/arm64-v8a/CMakeFiles/najvm.dir/jvm_run.cpp.o"
+},
+{
+  "directory": "/storage/emulated/0/AndroidIDEProjects/NA/app/.cxx/Debug/ph1w1l1j/arm64-v8a",
+  "command": "/data/user/0/com.tom.rv2ide/files/home/android-sdk/ndk/29.0.14033849/toolchains/llvm/prebuilt/linux-arm64/bin/clang++ --target=aarch64-none-linux-android26 --sysroot=/data/user/0/com.tom.rv2ide/files/home/android-sdk/ndk/29.0.14033849/toolchains/llvm/prebuilt/linux-arm64/sysroot -Dnajvm_EXPORTS -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security   -fno-limit-debug-info  -std=gnu++17 -fPIC -O2 -Wall -o CMakeFiles/najvm.dir/android_host.cpp.o -c /storage/emulated/0/AndroidIDEProjects/NA/app/src/main/cpp/android_host.cpp",
+  "file": "/storage/emulated/0/AndroidIDEProjects/NA/app/src/main/cpp/android_host.cpp",
+  "output": "/storage/emulated/0/AndroidIDEProjects/NA/app/.cxx/Debug/ph1w1l1j/arm64-v8a/CMakeFiles/najvm.dir/android_host.cpp.o"
+},
+{
+  "directory": "/storage/emulated/0/AndroidIDEProjects/NA/app/.cxx/Debug/ph1w1l1j/arm64-v8a",
+  "command": "/data/user/0/com.tom.rv2ide/files/home/android-sdk/ndk/29.0.14033849/toolchains/llvm/prebuilt/linux-arm64/bin/clang++ --target=aarch64-none-linux-android26 --sysroot=/data/user/0/com.tom.rv2ide/files/home/android-sdk/ndk/29.0.14033849/toolchains/llvm/prebuilt/linux-arm64/sysroot -Dnajvm_EXPORTS -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security   -fno-limit-debug-info  -std=gnu++17 -fPIC -O2 -Wall -o CMakeFiles/najvm.dir/minijvm/minijvm.cpp.o -c /storage/emulated/0/AndroidIDEProjects/NA/app/src/main/cpp/minijvm/minijvm.cpp",
+  "file": "/storage/emulated/0/AndroidIDEProjects/NA/app/src/main/cpp/minijvm/minijvm.cpp",
+  "output": "/storage/emulated/0/AndroidIDEProjects/NA/app/.cxx/Debug/ph1w1l1j/arm64-v8a/CMakeFiles/najvm.dir/minijvm/minijvm.cpp.o"
+}
+]

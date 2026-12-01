@@ -1,0 +1,4 @@
+ninja: Entering directory `/storage/emulated/0/AndroidIDEProjects/NA/app/.cxx/Debug/ph1w1l1j/arm64-v8a'
+[1/3] Building CXX object CMakeFiles/myapplication.dir/game/World.cpp.o
+[2/3] Building CXX object CMakeFiles/myapplication.dir/native-lib.cpp.o
+[3/3] Linking CXX shared library /storage/emulated/0/AndroidIDEProjects/NA/app/build/intermediates/cxx/Debug/ph1w1l1j/obj/arm64-v8a/libmyapplication.so

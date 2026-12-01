@@ -1,0 +1,45 @@
+{
+  "buildFiles": [
+    "/storage/emulated/0/AndroidIDEProjects/NA/app/src/main/cpp/CMakeLists.txt"
+  ],
+  "cleanCommandsComponents": [
+    [
+      "/data/user/0/com.tom.rv2ide/files/home/android-sdk/cmake/4.1.2/bin/ninja",
+      "-C",
+      "/storage/emulated/0/AndroidIDEProjects/NA/app/.cxx/Debug/ph1w1l1j/arm64-v8a",
+      "clean"
+    ]
+  ],
+  "buildTargetsCommandComponents": [
+    "/data/user/0/com.tom.rv2ide/files/home/android-sdk/cmake/4.1.2/bin/ninja",
+    "-C",
+    "/storage/emulated/0/AndroidIDEProjects/NA/app/.cxx/Debug/ph1w1l1j/arm64-v8a",
+    "{LIST_OF_TARGETS_TO_BUILD}"
+  ],
+  "libraries": {
+    "myapplication::@6890427a1f51a3e7e1df": {
+      "toolchain": "toolchain",
+      "abi": "arm64-v8a",
+      "artifactName": "myapplication",
+      "output": "/storage/emulated/0/AndroidIDEProjects/NA/app/build/intermediates/cxx/Debug/ph1w1l1j/obj/arm64-v8a/libmyapplication.so",
+      "runtimeFiles": []
+    },
+    "najvm::@6890427a1f51a3e7e1df": {
+      "toolchain": "toolchain",
+      "abi": "arm64-v8a",
+      "artifactName": "najvm",
+      "output": "/storage/emulated/0/AndroidIDEProjects/NA/app/build/intermediates/cxx/Debug/ph1w1l1j/obj/arm64-v8a/libnajvm.so",
+      "runtimeFiles": []
+    }
+  },
+  "toolchains": {
+    "toolchain": {
+      "cCompilerExecutable": "/data/user/0/com.tom.rv2ide/files/home/android-sdk/ndk/29.0.14033849/toolchains/llvm/prebuilt/linux-arm64/bin/clang.lld",
+      "cppCompilerExecutable": "/data/user/0/com.tom.rv2ide/files/home/android-sdk/ndk/29.0.14033849/toolchains/llvm/prebuilt/linux-arm64/bin/clang++.lld"
+    }
+  },
+  "cFileExtensions": [],
+  "cppFileExtensions": [
+    "cpp"
+  ]
+}

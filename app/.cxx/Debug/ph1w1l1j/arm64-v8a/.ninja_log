@@ -1,0 +1,17 @@
+# ninja log v6
+202	16807	1796110700693479295	CMakeFiles/myapplication.dir/game/World.cpp.o	e856807fdb4edea8
+186	18498	1796109960861479824	CMakeFiles/myapplication.dir/native-lib.cpp.o	d1d72f056c4c3a9d
+218	13646	1796110700701479295	CMakeFiles/najvm.dir/jvm_run.cpp.o	ef1706c4d7c1df5a
+182133	183393	1796112340429478122	/storage/emulated/0/AndroidIDEProjects/NA/app/build/intermediates/cxx/Debug/ph1w1l1j/obj/arm64-v8a/libnajvm.so	44d7df423a6c4df7
+322	1762	1796112158617478252	/storage/emulated/0/AndroidIDEProjects/NA/app/build/intermediates/cxx/Debug/ph1w1l1j/obj/arm64-v8a/libmyapplication.so	cfd76d91466490fb
+306	10405	1796112158605478252	CMakeFiles/najvm.dir/android_host.cpp.o	f0da109c502b45af
+319	182131	1796112158613478252	CMakeFiles/najvm.dir/minijvm/minijvm.cpp.o	badce682c28beb1c
+26	708	1796113557077477252	build.ninja	7432a0f24bb0d0fd
+26	708	1796113557025477252	/storage/emulated/0/AndroidIDEProjects/NA/app/.cxx/Debug/ph1w1l1j/arm64-v8a/cmake_install.cmake	7432a0f24bb0d0fd
+181	14038	1796113557921477252	CMakeFiles/najvm.dir/android_host.cpp.o	f0da109c502b45af
+177	14387	1796113557917477252	CMakeFiles/najvm.dir/jvm_run.cpp.o	ef1706c4d7c1df5a
+165	16535	1796113557909477252	CMakeFiles/myapplication.dir/native-lib.cpp.o	d1d72f056c4c3a9d
+174	17645	1796113557917477252	CMakeFiles/myapplication.dir/game/World.cpp.o	e856807fdb4edea8
+17646	18441	1796113575389477239	/storage/emulated/0/AndroidIDEProjects/NA/app/build/intermediates/cxx/Debug/ph1w1l1j/obj/arm64-v8a/libmyapplication.so	cfd76d91466490fb
+184	181850	1796113557925477252	CMakeFiles/najvm.dir/minijvm/minijvm.cpp.o	badce682c28beb1c
+181851	183114	1796113739597477122	/storage/emulated/0/AndroidIDEProjects/NA/app/build/intermediates/cxx/Debug/ph1w1l1j/obj/arm64-v8a/libnajvm.so	44d7df423a6c4df7
