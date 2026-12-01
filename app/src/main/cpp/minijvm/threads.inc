@@ -326,6 +326,7 @@ bool concStatic(const std::string& cls, const std::string& n, const std::string&
             ret = VA(p); return true;
         }
     }
+    if (cls == "javax/naming/spi/NamingManager" && n == "setInitialContextFactoryBuilder") return true;
     if (cls == "java/lang/Thread") {
         if (n == "sleep") { int64_t ms = a[0].j; if (ms < 0) jthrow("java/lang/IllegalArgumentException", "timeout value is negative"); int64_t ns = ms > 1000000000000LL ? INT64_MAX / 8 : ms * 1000000LL + (a.size() > 1 ? a[1].i : 0); jsleep(ns); return true; }
         if (n == "currentThread") { ret = VA(curJT()->obj); return true; }
@@ -482,10 +483,10 @@ bool concObj(Obj* o, const std::string& n, const std::string& d, std::vector<Val
             int64_t ns = (n == "select" && a.size() > 1) ? a[1].j * 1000000LL : (n == "selectNow" ? -1 : 0);
             if (n == "select" && a.size() == 1) ns = 0;
             if (ns < 0) { ret = VI(0); return true; }
-            if (!o->ro) { JT* me = curJT(); me->st = JT::PARK; me->wakeAt = ns ? deadlineAfter(ns) : 0; schedule(); me->st = JT::READY; me->wakeAt = 0; }
+            if (!o->ro) { JT* me = curJT(); me->permit = false; o->jt = me; me->st = JT::PARK; me->wakeAt = ns ? deadlineAfter(ns) : 0; schedule(); me->st = JT::READY; me->wakeAt = 0; me->permit = false; o->jt = nullptr; }
             o->ro = false; ret = VI(0); return true;
         }
-        if (n == "wakeup") { o->ro = true; return true; }
+        if (n == "wakeup") { if (o->jt) o->jt->permit = true; else o->ro = true; return true; }   // acorda de verdade quem está em select()
         if (n == "selectedKeys" || n == "keys") { ret = VA(newSet()); return true; }
         if (n == "isOpen") return B(true);
         if (n == "close") return true;

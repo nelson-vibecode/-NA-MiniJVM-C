@@ -333,6 +333,8 @@ struct Vm {
           std::sort(nv.begin(), nv.end(), [](auto& x, auto& y) { return x.first > y.first; });
           fprintf(stderr, "    [perfil] chamadas a nativos do JDK: %.0f mil/s; mais frequentes:\n", tot / dt / 1e3);
           for (size_t k = 0; k < nv.size() && k < 8; k++) fprintf(stderr, "      %u  %s.%s%s%s\n", nv[k].first, nv[k].second->cls.c_str(), nv[k].second->name.c_str(), nv[k].second->desc.c_str(), nv[k].second->fn > 1 ? " [atalho]" : ""); }
+        { long pg = 0, rss = 0; if (FILE* f = fopen("/proc/self/statm", "r")) { if (fscanf(f, "%ld %ld", &pg, &rss) != 2) rss = 0; fclose(f); }
+          fprintf(stderr, "    [memória] RSS %.0f MB; %zu objetos Java vivos (sem GC)\n", rss * 4096.0 / 1048576.0, heap.size()); }
         dumpThreads();
         lastTicks = ticks; lastGl = glCalls;
         for (auto& kv : classes) for (auto& mk : kv.second->methods) { mk.second->ops = 0; mk.second->calls = 0; }

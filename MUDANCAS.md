@@ -264,3 +264,9 @@ depois de `[faltando] StringBuilder.substring(I)`. Conferido no `1_7_10.jar` rea
 - Novos: `Collections.shuffle(List[,Random])` (mesma sequência do Java), `System.getProperties()` (cópia mutável), `Arrays.binarySearch` (todos os tipos, faixa e Comparator), `GraphicsEnvironment.isHeadless()` = true.
 - Diagnóstico: cada `[faltando]` agora mostra a thread e a pilha; o batimento lista todas as threads (estado + 5 quadros) — mostra quem trava quando o GL fica em 0.
 - Removida a minha redução de spawn (a sua, `patchSpawnPreload`, já cobre).
+
+## mini-JVM — conexão local travada / Selector.wakeup (01/12/2026)
+- Log: mundo criado em ~32 s (spawn limitado funcionou); depois "Client thread" em WAIT dentro de `Bootstrap.connect().syncUninterruptibly()` (`ej.a(SocketAddress)`), servidor rodando, loops Netty em PARK.
+- Bug: `Selector.wakeup()` só marcava um flag e NÃO acordava uma thread já parada em `select()`; cada salto entre threads do Netty podia custar até o timeout inteiro (ou ficar parado para sempre em `select()` sem timeout). Agora `wakeup` acorda de verdade (permit na thread parada).
+- `NamingManager.setInitialContextFactoryBuilder` (Patchy) vira no-op; batimento mostra RSS e nº de objetos Java (o jogo "cai" sem erro no log pode ser o Android matando o app por memória — não há GC).
+- NÃO testado no aparelho.
