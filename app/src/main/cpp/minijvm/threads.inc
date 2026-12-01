@@ -293,6 +293,15 @@ void poolSubmit(Obj* pool, Obj* f) {
 Obj* newFuture(Obj* task, bool callable, const Value& res) {
     Obj* f = newObj(load("java/util/concurrent/FutureTask")); f->nk = N_CONC; f->s2 = "java/util/concurrent/Future"; f->target = task; f->bt = callable ? 'C' : 'R'; f->bv = res; f->mode = 0; return f;
 }
+// new ThreadPoolExecutor(core, max, keepAlive, unit, queue[, factory][, handler]) — o jogo (skins, texturas) cria o pool assim, sem Executors.*
+void poolCtor(Obj* o, std::vector<Value>& a) {
+    o->nk = N_CONC; o->s2 = "java/util/concurrent/ExecutorService"; PoolData& pd = pools[o];
+    pd.max = (a.size() > 1 && a[1].t == TI) ? std::max(1, a[1].i) : 1;   // fila ilimitada: o Java só usa o núcleo (mín. 1)
+    for (size_t i = 1; i < a.size(); i++) {
+        Obj* x = a[i].t == TA ? a[i].a : nullptr; if (!x) continue;
+        if ((x->nk == N_CONC && x->s2 == "java/util/concurrent/ThreadFactory") || (x->cls && findMethod(x->cls, "newThread(Ljava/lang/Runnable;)Ljava/lang/Thread;"))) pd.tf = x;
+    }
+}
 Obj* newConc(const char* cls, const char* iface) { Obj* o = newObj(load(cls)); o->nk = N_CONC; o->s2 = iface; return o; }
 bool isCallableObj(Obj* t) { return t && (t->nk == N_CONC ? t->s2 == "java/util/concurrent/Callable" : (t->cls && findMethod(t->cls, "call()Ljava/lang/Object;"))); }
 
@@ -367,7 +376,8 @@ bool concStatic(const std::string& cls, const std::string& n, const std::string&
 // métodos de instância dos objetos nk = N_CONC
 bool concObj(Obj* o, const std::string& n, const std::string& d, std::vector<Value>& a, Value& ret) {
     auto B = [&](bool v) { ret = VI(v ? 1 : 0); return true; };
-    const std::string& c = o->cls->name;
+    Class* nc = o->cls; while (nc && !nc->native && nc->super) nc = nc->super;   // subclasse Java de lock do JDK
+    const std::string& c = nc->name;
     if (n == "hashCode" && a.size() == 1) { ret = VI((int32_t)(((uintptr_t)o >> 4) & 0x7fffffff)); return true; }
     if (n == "equals" && a.size() == 2) return B(a[1].a == o);
     if (n == "toString" && a.size() == 1 && c == "java/lang/Package") { ret = VA(newStr("package " + o->s)); return true; }

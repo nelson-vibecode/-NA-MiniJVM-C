@@ -831,6 +831,9 @@ struct Vm {
         for (size_t i = 0; i < f.size(); i++) {
             if (f[i] != '%') { out += f[i]; continue; }
             i++; if (i >= f.size()) break;
+            int argIdx = -1;   // %1$s: índice explícito do argumento (1 = primeiro)
+            { size_t j = i; int v = 0; bool dig = false; while (j < f.size() && isdigit((unsigned char)f[j])) { v = v * 10 + (f[j] - '0'); j++; dig = true; }
+              if (dig && j < f.size() && f[j] == '$') { argIdx = v; i = j + 1; } }
             std::string flags; while (i < f.size() && strchr("-+0, #(", f[i])) flags += f[i++];
             int width = -1, prec = -1;
             if (i < f.size() && isdigit((unsigned char)f[i])) { width = 0; while (isdigit((unsigned char)f[i])) width = width * 10 + (f[i++] - '0'); }
@@ -838,8 +841,9 @@ struct Vm {
             char c = f[i];
             if (c == '%') { out += '%'; continue; }
             if (c == 'n') { out += '\n'; continue; }
-            if (!arr || ai >= arr->arr.size()) jthrow("java/util/MissingFormatArgumentException", std::string("Format specifier '%") + c + "'");
-            Obj* o = arr->arr[ai++].a; std::string body;
+            if (argIdx > 0) { if (!arr || (size_t)argIdx > arr->arr.size()) jthrow("java/util/MissingFormatArgumentException", std::string("Format specifier '%") + std::to_string(argIdx) + "$" + c + "'"); }
+            else if (!arr || ai >= arr->arr.size()) jthrow("java/util/MissingFormatArgumentException", std::string("Format specifier '%") + c + "'");
+            Obj* o = argIdx > 0 ? arr->arr[(size_t)argIdx - 1].a : arr->arr[ai++].a; std::string body;
             bool left = flags.find('-') != std::string::npos, zero = flags.find('0') != std::string::npos,
                  plus = flags.find('+') != std::string::npos, comma = flags.find(',') != std::string::npos;
             switch (c) {
@@ -1637,6 +1641,25 @@ struct Vm {
 
         if (n == "<init>") {
             Obj* o = a[0].a;
+            if (boxOf(cls) && boxOf(cls) != 'V' && a.size() > 1) {   // new Byte(b), new Integer(5), new Double("2.5")... (o jogo usa em DataWatcher)
+                char bt = boxOf(cls); o->nk = N_BOX; o->bt = bt;
+                if (d.find("Ljava/lang/String;") != std::string::npos) {
+                    std::string t = S(a[1]); char* e = nullptr; errno = 0;
+                    if (bt == 'Z') { for (auto& ch : t) ch = tolower(ch); o->bv = VI(a[1].a && t == "true"); return true; }
+                    if (t.empty()) jthrow("java/lang/NumberFormatException", a[1].a ? "For input string: \"\"" : "Cannot parse null string");
+                    if (bt == 'F' || bt == 'D') { double v = strtod(t.c_str(), &e); if (*e) jthrow("java/lang/NumberFormatException", "For input string: \"" + t + "\""); o->bv = bt == 'F' ? VF((float)v) : VD(v); return true; }
+                    long long v = strtoll(t.c_str(), &e, 10); if (*e || errno) jthrow("java/lang/NumberFormatException", "For input string: \"" + t + "\"");
+                    o->bv = bt == 'J' ? VJ(v) : VI((int32_t)v); return true;
+                }
+                switch (bt) {
+                    case 'B': o->bv = VI((int8_t)a[1].i); break; case 'S': o->bv = VI((int16_t)a[1].i); break;
+                    case 'J': o->bv = a[1].t == TJ ? a[1] : VJ(a[1].i); break;
+                    case 'F': o->bv = a[1].t == TD ? VF((float)a[1].d) : a[1]; break;
+                    case 'D': o->bv = a[1].t == TF ? VD(a[1].f) : a[1]; break;
+                    default: o->bv = a[1]; break;
+                }
+                return true;
+            }
             if (cls == "java/lang/StringBuilder" || cls == "java/lang/StringBuffer") { o->isSB = true; o->s.clear(); if (d == "(Ljava/lang/String;)V" || d == "(Ljava/lang/CharSequence;)V") o->s = S(a[1]); return true; }
             if (cls == "java/lang/String") {
                 o->isStr = true; o->s.clear();
@@ -1705,6 +1728,7 @@ struct Vm {
             if (fmtInit(cls, d, a, o)) return true;
             if (cls == "java/lang/Object") return true;
             if (cls.rfind("java/util/concurrent/locks/", 0) == 0) { o->nk = N_CONC; o->s2 = cls; return true; }
+            if (cls == "java/util/concurrent/ThreadPoolExecutor") { poolCtor(o, a); return true; }
             Class* kc = load(cls);
             if (subOf(kc, "java/lang/Throwable")) {
                 if (o->trace.empty()) o->trace = currentTrace();
@@ -1735,8 +1759,12 @@ struct Vm {
         }
         if (cls == "java/lang/Object") {
             Obj* o = a.empty() ? nullptr : a[0].a;
-            if (n == "hashCode") { ret = VI(hashOf(a[0])); return true; }
-            if (n == "equals") return B(eqv(a[0], a[1]));
+            // super.hashCode()/equals()/toString() (invokespecial em Object) de uma classe Java que sobrescreve o método:
+            // tem de dar a versão de identidade; hashOf/eqv/objToString chamariam o método sobrescrito de novo (recursão infinita, ex. Netty UniqueName).
+            bool plainJava = o && o->cls && !o->isStr && !o->isSB && !o->isArr && !o->nk && !o->cls->native;
+            if (n == "hashCode") { ret = VI(plainJava ? (int32_t)(((uintptr_t)o) >> 4) : hashOf(a[0])); return true; }
+            if (n == "equals") return B(plainJava ? a[0].a == a[1].a : eqv(a[0], a[1]));
+            if (n == "toString" && plainJava) { std::string nm = o->cls->name; for (auto& ch : nm) if (ch == '/') ch = '.'; char b2[24]; snprintf(b2, sizeof b2, "@%x", (unsigned)(((uintptr_t)o) >> 4)); return STR(nm + b2); }
             if (n == "toString") return STR(objToString(o));
             if (n == "getClass") { std::string nm = o->isArr ? "[" + o->s : o->cls->name; ret = VA(classObj(nm)); return true; }
             if (n == "clone" && o && o->isArr) { Obj* c = newObj(o->cls); c->isArr = true; c->s = o->s; c->arr = o->arr; ret = VA(c); return true; }

@@ -153,6 +153,50 @@ bool miscStatic(const std::string& cls, const std::string& n, const std::string&
         if (u != "RSA" && u != "DSA" && u != "EC" && u != "DH" && u != "DIFFIEHELLMAN") jthrow("java/security/NoSuchAlgorithmException", alg + " KeyPairGenerator not available");
         Obj* o = newObj(load("java/security/KeyPairGenerator")); o->nk = N_DUMMY; o->s = alg; o->pos = 1024; ret = VA(o); return true;
     }
+    // java.awt.Color (só o necessário: o céu do 1.7.10 usa Color.getHSBColor(...).getRGB()); cor ARGB em o->pos
+    if (cls == "java/awt/Color") {
+        auto mk = [&](int argb) { Obj* c = newObj(load("java/awt/Color")); c->nk = N_DUMMY; c->pos = argb; return c; };
+        auto hsb = [](float hue, float sat, float br) -> int {
+            int r = 0, g = 0, b = 0;
+            if (sat == 0) { r = g = b = (int)(br * 255.0f + 0.5f); }
+            else {
+                float h = (hue - (float)floor(hue)) * 6.0f, f = h - (float)floor(h);
+                float p = br * (1.0f - sat), q = br * (1.0f - sat * f), t = br * (1.0f - (sat * (1.0f - f)));
+                switch ((int)h) {
+                    case 0: r = (int)(br * 255.0f + 0.5f); g = (int)(t * 255.0f + 0.5f); b = (int)(p * 255.0f + 0.5f); break;
+                    case 1: r = (int)(q * 255.0f + 0.5f); g = (int)(br * 255.0f + 0.5f); b = (int)(p * 255.0f + 0.5f); break;
+                    case 2: r = (int)(p * 255.0f + 0.5f); g = (int)(br * 255.0f + 0.5f); b = (int)(t * 255.0f + 0.5f); break;
+                    case 3: r = (int)(p * 255.0f + 0.5f); g = (int)(q * 255.0f + 0.5f); b = (int)(br * 255.0f + 0.5f); break;
+                    case 4: r = (int)(t * 255.0f + 0.5f); g = (int)(p * 255.0f + 0.5f); b = (int)(br * 255.0f + 0.5f); break;
+                    case 5: r = (int)(br * 255.0f + 0.5f); g = (int)(p * 255.0f + 0.5f); b = (int)(q * 255.0f + 0.5f); break;
+                }
+            }
+            return (int)(0xff000000u | ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b);
+        };
+        if (n == "HSBtoRGB") { ret = VI(hsb(a[0].f, a[1].f, a[2].f)); return true; }
+        if (n == "getHSBColor") { ret = VA(mk(hsb(a[0].f, a[1].f, a[2].f))); return true; }
+        if (n == "RGBtoHSB") {
+            int r = a[0].i, g = a[1].i, b = a[2].i; Obj* arr = a[3].a ? a[3].a : newArr('F', 3);
+            int cmax = std::max(r, std::max(g, b)), cmin = std::min(r, std::min(g, b));
+            float br = ((float)cmax) / 255.0f, sat = cmax != 0 ? ((float)(cmax - cmin)) / ((float)cmax) : 0.0f, hue;
+            if (sat == 0) hue = 0.0f;
+            else {
+                float rc = ((float)(cmax - r)) / ((float)(cmax - cmin)), gc = ((float)(cmax - g)) / ((float)(cmax - cmin)), bc = ((float)(cmax - b)) / ((float)(cmax - cmin));
+                if (r == cmax) hue = bc - gc; else if (g == cmax) hue = 2.0f + rc - bc; else hue = 4.0f + gc - rc;
+                hue = hue / 6.0f; if (hue < 0) hue = hue + 1.0f;
+            }
+            arr->arr[0] = VF(hue); arr->arr[1] = VF(sat); arr->arr[2] = VF(br); ret = VA(arr); return true;
+        }
+        if (n == "<init>") {
+            Obj* o = a[0].a; o->nk = N_DUMMY;
+            if (d == "(I)V") o->pos = (int)(0xff000000u | (uint32_t)a[1].i);
+            else if (d == "(III)V") o->pos = (int)(0xff000000u | ((uint32_t)(a[1].i & 255) << 16) | ((uint32_t)(a[2].i & 255) << 8) | (uint32_t)(a[3].i & 255));
+            else if (d == "(IIII)V") o->pos = (int)(((uint32_t)(a[4].i & 255) << 24) | ((uint32_t)(a[1].i & 255) << 16) | ((uint32_t)(a[2].i & 255) << 8) | (uint32_t)(a[3].i & 255));
+            else if (d == "(IZ)V") o->pos = a[2].i ? a[1].i : (int)(0xff000000u | (uint32_t)a[1].i);
+            else return false;
+            return true;
+        }
+    }
     // java.io.RandomAccessFile (arquivos de região .mca do mundo): em cima de um descritor de arquivo; o->bv.j = fd+1 (0 = fechado)
     if (n == "<init>" && cls == "java/io/RandomAccessFile") {
         Obj* o = a[0].a; if (!a[1].a) jthrow("java/lang/NullPointerException", "");
@@ -229,6 +273,17 @@ bool miscMethod(Obj* o, const std::string& n, const std::string& d, std::vector<
             Obj* k = newObj(load(pub ? "java/security/PublicKey" : "java/security/PrivateKey")); k->nk = N_DUMMY; k->s = o->s; k->src = spec->src; k->pos = pub ? 1 : 0;
             ret = VA(k); return true;
         }
+        return false;
+    }
+    if (cn == "java/awt/Color") {
+        uint32_t c = (uint32_t)o->pos;
+        if (n == "getRGB") { ret = VI(o->pos); return true; }
+        if (n == "getRed") { ret = VI((c >> 16) & 255); return true; }
+        if (n == "getGreen") { ret = VI((c >> 8) & 255); return true; }
+        if (n == "getBlue") { ret = VI(c & 255); return true; }
+        if (n == "getAlpha") { ret = VI((c >> 24) & 255); return true; }
+        if (n == "hashCode") { ret = VI(o->pos); return true; }
+        if (n == "equals") { ret = VI(a[1].a && a[1].a->nk == N_DUMMY && a[1].a->cls == o->cls && a[1].a->pos == o->pos); return true; }
         return false;
     }
     if (cn == "java/io/RandomAccessFile") {

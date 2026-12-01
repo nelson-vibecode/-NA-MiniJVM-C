@@ -275,3 +275,22 @@ depois de `[faltando] StringBuilder.substring(I)`. Conferido no `1_7_10.jar` rea
 - Log (v5): spawn/mundo ok em ~26 s; depois, na "Client thread", `Bootstrap.<clinit>` (ej.a(SocketAddress) = provideLocalClient) → `StackOverflowError` → crash report. `NamingManager.setInitialContextFactoryBuilder` ainda aparecia como [faltando]: o no-op estava depois do filtro `java/` em `concStatic`; movido para antes.
 - `soe()`: todo StackOverflowError (limite 1800 quadros ou arena cheia) imprime `[pilha] ... topo:` com os 14 quadros do topo, para achar a recursão.
 - Memória: RSS passou de 466 MB (6 s) para 1,3–1,4 GB (11–26 s) — arrays `int[]` ocupam 16 bytes por elemento (Value). Risco de o Android matar o app; reduzir é o próximo passo se acontecer.
+
+## mini-JVM — recursão infinita em super.hashCode() (01/12/2026)
+- Log (v6): `StackOverflowError` na thread "Netty IO #1", topo = `io/netty/util/UniqueName.hashCode()I` repetido. O Netty faz `hashCode() { return super.hashCode(); }`; o `invokespecial Object.hashCode` caía em `hashOf`, que chama o `hashCode` sobrescrito de novo.
+- `nat("java/lang/Object")`: para classes Java comuns, `hashCode`/`equals`/`toString` do Object agora são os de identidade (`Classe@hex`). Teste `TestSuper` (igual ao Java real; antes dava SOE).
+
+## mini-JVM — java.awt.Color e `new ThreadPoolExecutor` (01/12/2026)
+Log do aparelho (mundo já criado e jogador no mundo!): `[faltando] java/awt/Color.getHSBColor(FFF)` -> `NullPointerException: java/awt/Color.getRGB` em `ahu.a(F)I` (cor do céu) -> crash `Unexpected error`;
+e `[faltando] ExecutorService.submit(Runnable) [objeto: ThreadPoolExecutor]` em `brj.a(GameProfile,...)` (skin do jogador).
+- `misc.inc`: `java.awt.Color` mínimo — `getHSBColor`, `HSBtoRGB`, `RGBtoHSB` (mesmas contas em float do JDK), construtores `(I)`, `(III)`, `(IIII)`, `(IZ)`, `getRGB/getRed/getGreen/getBlue/getAlpha/equals/hashCode`.
+- `threads.inc` + `minijvm.cpp`: `new ThreadPoolExecutor(core, max, keepAlive, unit, fila[, ThreadFactory][, handler])` agora vira um pool de verdade (antes só `Executors.newXxx` funcionava): `submit`/`execute`/`shutdown`/`awaitTermination` etc. Fila ilimitada => 1 thread no mínimo (como o Java).
+- Teste no PC igual ao Java real: `TestColorPool`. Regressão: só as 2 diferenças esperadas (TestBatch, TestFile).
+- NÃO testado no aparelho.
+
+## Rodada: format posicional, construtores de box, subclasses de lock
+- `String.format` aceita `%n$` (posicional) — corrige o toast "formato %$ não suportado".
+- `new Byte/Short/Integer/Long/Float/Double/Boolean/Character(...)` viram N_BOX (corrige `Byte.byteValue()` faltando).
+- `concObj`: subclasse Java de ReentrantLock etc. usa a classe nativa ancestral (Guava LocalCache$Segment).
+- Testado no PC (TestBoxFmt + suíte). NÃO testado no aparelho.
+- Ainda faltando: AQS (AbstractFuture$Sync), URL, AbstractSet.isEmpty em subclasses, AL.resetNativeStubs, tela preta no mundo.
