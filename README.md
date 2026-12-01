@@ -19,8 +19,8 @@ This project combines code written from scratch with essential components adapte
 * **Core JVM & Interpreter (C++17):** Built and optimized via AI-assisted engineering (**Claude C++ / Vibecode**). Responsible for bytecode parsing, memory management, and executing standard Java base classes.
 * **JDK Implementation:** A custom layer simulating the Java APIs required for game bootstrapping.
 * **Native 3D Block Engine:** A custom block engine optimized for voxel/sandbox world rendering in C++.
-* **Gl4es (`libgl4es`):** Adapted from projects like **PojavLauncher** / **Mojo Launcher**, providing OpenGL-to-OpenGL ES translation for mobile Android hardware.
-* **LWJGL & Native Bindings:** Integration layers adapted from **PojavLauncher** to handle input, audio, and graphics context in an ARM64 environment.
+* **Gl4es (`libgl4es`):** Adapted from projects like **[PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher)** and **[Mojo Launcher](https://github.com/MojoLauncher/MojoLauncher)**, providing OpenGL-to-OpenGL ES translation for mobile Android hardware.
+* **LWJGL & Native Bindings:** Integration layers adapted from **[PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher)** to handle input, audio, and graphics context in an ARM64 environment.
 
 ---
 
@@ -90,5 +90,5 @@ With your dependencies mapped and directory configured, trigger the initializati
 
 ## 📜 Acknowledgments
 
-* Special thanks to the **PojavLauncher** and **Mojo Launcher** teams for the graphics integration bases and libraries (`gl4es`/`LWJGL`) that made Android rendering support viable.
+* Special thanks to the teams behind **[PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher)** and **[Mojo Launcher](https://github.com/MojoLauncher/MojoLauncher)** for the graphics integration bases and libraries (`gl4es`/`LWJGL`) that made Android rendering support viable.
 * Main development structured via **Vibecode (Claude C++)**.
